@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './store/authStore'
+import { useInactivityTimeout } from './hooks/useInactivityTimeout'
 
 // Auth Pages
 import Login from './pages/auth/Login'
@@ -12,9 +13,12 @@ import TeacherRegister from './pages/auth/TeacherRegister'
 import StudentDashboard from './pages/student/Dashboard'
 import BrowseCourses from './pages/student/BrowseCourses'
 import CourseDetail from './pages/student/CourseDetail'
+import CategoryDetail from './pages/student/CategoryDetail'
 import MyBookings from './pages/student/MyBookings'
 import StudentProfile from './pages/student/Profile'
 import MyCustomRequests from './pages/student/MyCustomRequests'
+import PaymentSuccess from './pages/student/PaymentSuccess'
+import PaymentCancel from './pages/student/PaymentCancel'
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/Dashboard'
@@ -23,6 +27,9 @@ import MyTimeSlots from './pages/teacher/MyTimeSlots'
 import TeacherBookings from './pages/teacher/Bookings'
 import TeacherProfile from './pages/teacher/Profile'
 import CustomTimeSlotRequests from './pages/teacher/CustomTimeSlotRequests'
+import WaitingApproval from './pages/teacher/WaitingApproval'
+import BankDetailsForm from './pages/teacher/BankDetailsForm'
+import RegistrationFee from './pages/teacher/RegistrationFee'
 
 // Admin Pages
 import AdminDashboard from './pages/admin/Dashboard'
@@ -32,6 +39,7 @@ import AllStudents from './pages/admin/AllStudents'
 import AllBookings from './pages/admin/AllBookings'
 import PaymentSettings from './pages/admin/PaymentSettings'
 import PendingCourses from './pages/admin/PendingCourses'
+import ManualPayments from './pages/admin/ManualPayments'
 
 // Shared Pages
 import Notifications from './pages/shared/Notifications'
@@ -61,6 +69,46 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   return children
 }
 
+// Teacher Protected Route - Checks teacher status and redirects accordingly
+const TeacherProtectedRoute = ({ children, requireBankDetails = true, requireRegistrationFee = true }) => {
+  const { user, profile, isAuthenticated, isLoading } = useAuthStore()
+  
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+  
+  // Check authentication
+  if (!isAuthenticated || user?.role !== 'TEACHER') {
+    return <Navigate to="/login" replace />
+  }
+  
+  // Check approval status
+  if (profile?.approval_status === 'PENDING') {
+    return <Navigate to="/teacher/waiting-approval" replace />
+  }
+  
+  if (profile?.approval_status === 'REJECTED') {
+    return <Navigate to="/teacher/waiting-approval" replace />
+  }
+  
+  // Check bank details (if required)
+  if (requireBankDetails && !profile?.bank_details_complete) {
+    return <Navigate to="/teacher/bank-details" replace />
+  }
+  
+  // Check registration fee (if required)
+  if (requireRegistrationFee && !profile?.can_create_courses) {
+    return <Navigate to="/teacher/registration-fee" replace />
+  }
+  
+  return children
+}
+
 // Role-based redirect
 const RoleBasedRedirect = () => {
   const { user, isLoading } = useAuthStore()
@@ -79,8 +127,24 @@ const RoleBasedRedirect = () => {
   switch (user.role) {
     case 'STUDENT':
       return <Navigate to="/student/dashboard" replace />
-    case 'TEACHER':
+    case 'TEACHER': {
+      // Check teacher status and redirect accordingly
+      const { profile } = useAuthStore.getState()
+      
+      if (profile?.approval_status === 'PENDING' || profile?.approval_status === 'REJECTED') {
+        return <Navigate to="/teacher/waiting-approval" replace />
+      }
+      
+      if (!profile?.bank_details_complete) {
+        return <Navigate to="/teacher/bank-details" replace />
+      }
+      
+      if (!profile?.can_create_courses) {
+        return <Navigate to="/teacher/registration-fee" replace />
+      }
+      
       return <Navigate to="/teacher/dashboard" replace />
+    }
     case 'ADMIN':
       return <Navigate to="/admin/dashboard" replace />
     default:
@@ -96,6 +160,9 @@ function App() {
     loadUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  
+  // Track user inactivity and auto-logout based on role
+  useInactivityTimeout()
   
   return (
     <Router>
@@ -135,6 +202,14 @@ function App() {
           }
         />
         <Route
+          path="/student/categories/:category"
+          element={
+            <ProtectedRoute allowedRoles={['STUDENT']}>
+              <CategoryDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/student/bookings"
           element={
             <ProtectedRoute allowedRoles={['STUDENT']}>
@@ -158,54 +233,98 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/payments/success"
+          element={
+            <ProtectedRoute allowedRoles={['STUDENT']}>
+              <PaymentSuccess />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payments/cancel"
+          element={
+            <ProtectedRoute allowedRoles={['STUDENT']}>
+              <PaymentCancel />
+            </ProtectedRoute>
+          }
+        />
         
         {/* Teacher Routes */}
+        
+        {/* Teacher Onboarding Routes (No additional checks) */}
+        <Route
+          path="/teacher/waiting-approval"
+          element={
+            <ProtectedRoute allowedRoles={['TEACHER']}>
+              <WaitingApproval />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher/bank-details"
+          element={
+            <TeacherProtectedRoute requireBankDetails={false} requireRegistrationFee={false}>
+              <BankDetailsForm />
+            </TeacherProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher/registration-fee"
+          element={
+            <TeacherProtectedRoute requireRegistrationFee={false}>
+              <RegistrationFee />
+            </TeacherProtectedRoute>
+          }
+        />
+        
+        {/* Teacher Main Routes (Require full registration) */}
         <Route
           path="/teacher/dashboard"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <TeacherDashboard />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         <Route
           path="/teacher/courses"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <MyCourses />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         <Route
           path="/teacher/timeslots"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <MyTimeSlots />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         <Route
           path="/teacher/bookings"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <TeacherBookings />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         <Route
           path="/teacher/profile"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <TeacherProfile />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         <Route
           path="/teacher/custom-requests"
           element={
-            <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherProtectedRoute>
               <CustomTimeSlotRequests />
-            </ProtectedRoute>
+            </TeacherProtectedRoute>
           }
         />
         
@@ -263,6 +382,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={['ADMIN']}>
               <PendingCourses />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/manual-payments"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ManualPayments />
             </ProtectedRoute>
           }
         />

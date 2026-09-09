@@ -12,6 +12,7 @@ export const useAuthStore = create((set) => ({
     localStorage.setItem('access_token', data.access)
     localStorage.setItem('refresh_token', data.refresh)
     
+    // Fetch full user profile after login
     const userData = await authAPI.getCurrentUser()
     set({
       user: userData.user,

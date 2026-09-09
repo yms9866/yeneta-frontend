@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authAPI } from '../../api/auth'
+import { useAuthStore } from '../../store/authStore'
 import toast from 'react-hot-toast'
 import { BookOpen, Upload } from 'lucide-react'
 
 const TeacherRegister = () => {
   const navigate = useNavigate()
+  const { login } = useAuthStore()
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -45,9 +47,17 @@ const TeacherRegister = () => {
     setLoading(true)
 
     try {
+      // Register the teacher
       await authAPI.registerTeacher(formData)
+      
+      // Automatically log in the teacher
+      await login(formData.email, formData.password)
+      
       toast.success('Registration submitted! Please wait for admin approval.')
-      navigate('/login')
+      
+      // Redirect to waiting approval page
+      navigate('/teacher/waiting-approval', { replace: true })
+      
     } catch (error) {
       const errors = error.response?.data
       if (errors) {

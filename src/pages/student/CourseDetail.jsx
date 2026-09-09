@@ -6,7 +6,8 @@ import { bookingsAPI } from '../../api/bookings'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { Clock, Users, DollarSign, Calendar, Star, Video } from 'lucide-react'
-import CustomTimeSlotRequestForm from '../../components/CustomTimeSlotRequestForm';
+import CustomTimeSlotRequestForm from '../../components/CustomTimeSlotRequestForm'
+import PaymentMethodModal from '../../components/PaymentMethodModal'
 
 const CourseDetail = () => {
   const { id } = useParams()
@@ -17,6 +18,8 @@ const CourseDetail = () => {
   const [loading, setLoading] = useState(true)
   const [selectedSlot, setSelectedSlot] = useState(null)
   const [bookingNotes, setBookingNotes] = useState('')
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [pendingBooking, setPendingBooking] = useState(null)
 
   useEffect(() => {
     loadCourseData()
@@ -47,16 +50,24 @@ const CourseDetail = () => {
     }
 
     try {
-      await bookingsAPI.createBooking({
+      const response = await bookingsAPI.createBooking({
         time_slot_id: selectedSlot.id,
         notes: bookingNotes
       })
-      toast.success('Booking created successfully!')
-      navigate('/student/bookings')
+      
+      // Store the booking and show payment modal
+      setPendingBooking(response.booking)
+      setShowPaymentModal(true)
+      toast.success('Booking created! Please complete payment to confirm.')
     } catch (error) {
       const errorMsg = error.response?.data?.error || 'Failed to create booking'
       toast.error(errorMsg)
     }
+  }
+
+  const handlePaymentSuccess = () => {
+    setShowPaymentModal(false)
+    navigate('/student/bookings')
   }
 
   const handleJoinRequest = async () => {
@@ -158,6 +169,14 @@ const CourseDetail = () => {
           )}
         </div>
       </div>
+
+      {showPaymentModal && pendingBooking && (
+        <PaymentMethodModal
+          booking={pendingBooking}
+          onClose={() => setShowPaymentModal(false)}
+          onSuccess={handlePaymentSuccess}
+        />
+      )}
     </Layout>
   )
 }

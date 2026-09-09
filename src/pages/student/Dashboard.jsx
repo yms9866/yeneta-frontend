@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
 import BookingCard from '../../components/BookingCard'
+import CategoryCard from '../../components/CategoryCard'
 import { bookingsAPI } from '../../api/bookings'
 import { coursesAPI } from '../../api/courses'
 import toast from 'react-hot-toast'
@@ -9,6 +10,7 @@ import { BookOpen, Calendar, Clock, TrendingUp } from 'lucide-react'
 
 const StudentDashboard = () => {
   const [upcomingBookings, setUpcomingBookings] = useState([])
+  const [categories, setCategories] = useState([])
   const [featuredCourses, setFeaturedCourses] = useState([])
   const [joinRequests, setJoinRequests] = useState([])
   const [loading, setLoading] = useState(true)
@@ -19,16 +21,26 @@ const StudentDashboard = () => {
 
   const loadDashboardData = async () => {
     try {
-      const [bookings, courses, requests] = await Promise.all([
+      const [bookings, categoriesData, courses, requests] = await Promise.all([
         bookingsAPI.getUpcomingBookings(),
+        coursesAPI.getCategories(),
         coursesAPI.getAllCourses({ ordering: '-created_at' }),
         bookingsAPI.getJoinRequests()
       ])
       
+      console.log('Categories API Response:', categoriesData);
+      
+      // Handle different response formats
+      const categoriesList = Array.isArray(categoriesData) 
+        ? categoriesData 
+        : (categoriesData?.results || categoriesData?.data || []);
+      
       setUpcomingBookings(bookings.results || bookings)
+      setCategories(categoriesList)
       setFeaturedCourses((courses.results || courses).slice(0, 3))
       setJoinRequests(requests.results || requests)
     } catch (error) {
+      console.error('Dashboard data error:', error);
       toast.error('Failed to load dashboard data')
     } finally {
       setLoading(false)
@@ -116,9 +128,7 @@ const StudentDashboard = () => {
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold text-gray-900">Upcoming Sessions</h2>
-            <Link to="/student/bookings" className="text-primary-600 hover:text-primary-700 font-medium">
-              View All
-            </Link>
+            
           </div>
 
           {upcomingBookings.length > 0 ? (
@@ -143,13 +153,31 @@ const StudentDashboard = () => {
           )}
         </div>
 
+        {/* Categories */}
+        <div>
+          <div className="mb-4">
+            <h2 className="text-2xl font-bold text-gray-900">Explore by Category</h2>
+            <p className="text-gray-600 mt-1">Discover courses organized by traditional Ethiopian Orthodox teachings</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {Array.isArray(categories) && categories.length > 0 ? (
+              categories.map((category) => (
+                <CategoryCard key={category.code} category={category} />
+              ))
+            ) : (
+              <p className="text-gray-500 col-span-3 text-center py-4">
+                {loading ? 'Loading categories...' : 'No categories available'}
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* Featured Courses */}
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold text-gray-900">Featured Courses</h2>
-            <Link to="/student/courses" className="text-primary-600 hover:text-primary-700 font-medium">
-              Browse All
-            </Link>
+            
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
