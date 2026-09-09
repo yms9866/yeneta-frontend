@@ -4,8 +4,9 @@ import Layout from '../../components/Layout'
 import { adminAPI } from '../../api/admin'
 import { bookingsAPI } from '../../api/bookings'
 import { getPendingCourses } from '../../api/courseApproval'
+import { paymentsAPI } from '../../api/payments'
 import toast from 'react-hot-toast'
-import { Users, BookOpen, Calendar, Clock } from 'lucide-react'
+import { Users, BookOpen, Calendar, Clock, CreditCard } from 'lucide-react'
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState({
@@ -14,6 +15,7 @@ const AdminDashboard = () => {
     totalStudents: 0,
     totalBookings: 0,
     pendingCourses: 0,
+    pendingPayments: 0,
   })
   const [loading, setLoading] = useState(true)
 
@@ -23,13 +25,18 @@ const AdminDashboard = () => {
 
   const loadStats = async () => {
     try {
-      const [pending, teachers, students, bookings, pendingCourses] = await Promise.all([
+      const [pending, teachers, students, bookings, pendingCourses, payments] = await Promise.all([
         adminAPI.getPendingTeachers(),
         adminAPI.getAllTeachers(),
         adminAPI.getAllStudents(),
         bookingsAPI.getAllBookings(),
-        getPendingCourses()
+        getPendingCourses(),
+        paymentsAPI.getAllPayments()
       ])
+      
+      const pendingPayments = (payments.results || payments).filter(
+        p => p.status === 'PENDING' && p.receipt_file
+      )
       
       setStats({
         pendingTeachers: (pending.results || pending).length,
@@ -37,6 +44,7 @@ const AdminDashboard = () => {
         totalStudents: (students.results || students).length,
         totalBookings: (bookings.results || bookings).length,
         pendingCourses: Array.isArray(pendingCourses) ? pendingCourses.length : 0,
+        pendingPayments: pendingPayments.length,
       })
     } catch (error) {
       toast.error('Failed to load dashboard stats')
@@ -74,6 +82,16 @@ const AdminDashboard = () => {
             </div>
           </Link>
 
+          <Link to="/admin/manual-payments" className="card bg-gradient-to-br from-orange-500 to-orange-600 text-white hover:shadow-lg transition-shadow">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-orange-100 text-sm">Pending Payments</p>
+                <p className="text-4xl font-bold mt-2">{stats.pendingPayments}</p>
+              </div>
+              <CreditCard className="h-12 w-12 text-orange-200" />
+            </div>
+          </Link>
+
           <Link to="/admin/teachers" className="card bg-gradient-to-br from-blue-500 to-blue-600 text-white hover:shadow-lg transition-shadow">
             <div className="flex items-center justify-between">
               <div>
@@ -93,16 +111,6 @@ const AdminDashboard = () => {
               <Users className="h-12 w-12 text-green-200" />
             </div>
           </Link>
-
-          <Link to="/admin/bookings" className="card bg-gradient-to-br from-purple-500 to-purple-600 text-white hover:shadow-lg transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-purple-100 text-sm">Total Bookings</p>
-                <p className="text-4xl font-bold mt-2">{stats.totalBookings}</p>
-              </div>
-              <Calendar className="h-12 w-12 text-purple-200" />
-            </div>
-          </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -112,6 +120,10 @@ const AdminDashboard = () => {
               <Link to="/admin/teachers/pending" className="block p-4 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors">
                 <p className="font-medium text-gray-900">Review Pending Teachers</p>
                 <p className="text-sm text-gray-600">{stats.pendingTeachers} teachers awaiting approval</p>
+              </Link>
+              <Link to="/admin/manual-payments" className="block p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
+                <p className="font-medium text-gray-900">Review Manual Payments</p>
+                <p className="text-sm text-gray-600">{stats.pendingPayments} manual payments awaiting review</p>
               </Link>
               <Link to="/admin/pending-courses" className="block p-4 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors">
                 <p className="font-medium text-gray-900">Review Pending Courses</p>

@@ -141,6 +141,7 @@ const MyBookings = () => {
                 booking={booking}
                 onCancel={handleCancelBooking}
                 onJoinSession={handleJoinSession}
+                onPaymentComplete={loadBookings}
               />
             ))}
           </div>

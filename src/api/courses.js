@@ -76,4 +76,19 @@ export const coursesAPI = {
     const response = await api.post(`/courses/${courseId}/reviews/create/`, data)
     return response.data
   },
+
+  getCategories: async () => {
+    const response = await api.get('/courses/categories/')
+    return response.data
+  },
+
+  createCategory: async (data) => {
+    const response = await api.post('/courses/categories/create/', data)
+    return response.data
+  },
+
+  getCoursesByCategory: async (category, params) => {
+    const response = await api.get(`/courses/categories/${category}/`, { params })
+    return response.data
+  },
 }

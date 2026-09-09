@@ -7,6 +7,7 @@ import { Search, Filter } from 'lucide-react'
 
 const BrowseCourses = () => {
   const [courses, setCourses] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState({
     search: '',
@@ -15,8 +16,18 @@ const BrowseCourses = () => {
   })
 
   useEffect(() => {
+    loadCategories()
     loadCourses()
   }, [filters])
+
+  const loadCategories = async () => {
+    try {
+      const data = await coursesAPI.getCategories()
+      setCategories(data.results || data)
+    } catch (error) {
+      // Silent fail for categories
+    }
+  }
 
   const loadCourses = async () => {
     try {
@@ -82,11 +93,11 @@ const BrowseCourses = () => {
                 className="input-field"
               >
                 <option value="">All Categories</option>
-                <option value="Bible Study">Bible Study</option>
-                <option value="Ge'ez Language">Ge'ez Language</option>
-                <option value="Church History">Church History</option>
-                <option value="Liturgy">Liturgy</option>
-                <option value="Theology">Theology</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

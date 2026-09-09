@@ -52,6 +52,7 @@ const Layout = ({ children }) => {
           { name: 'Dashboard', path: '/admin/dashboard', icon: BookOpen },
           { name: 'Pending Teachers', path: '/admin/teachers/pending', icon: User },
           { name: 'Pending Courses', path: '/admin/pending-courses', icon: BookOpen },
+          { name: 'Manual Payments', path: '/admin/manual-payments', icon: Calendar },
           { name: 'All Teachers', path: '/admin/teachers', icon: User },
           { name: 'All Students', path: '/admin/students', icon: User },
           { name: 'All Bookings', path: '/admin/bookings', icon: Calendar },

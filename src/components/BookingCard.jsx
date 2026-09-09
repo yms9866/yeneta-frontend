@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { format } from 'date-fns'
-import { Calendar, Clock, User, Video, MapPin } from 'lucide-react'
+import { Calendar, Clock, User, Video, MapPin, CreditCard, AlertCircle } from 'lucide-react'
+import PaymentMethodModal from './PaymentMethodModal'
 
-const BookingCard = ({ booking, onCancel, onJoinSession }) => {
+const BookingCard = ({ booking, onCancel, onJoinSession, onPaymentComplete }) => {
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
   const getStatusColor = (status) => {
     switch (status) {
       case 'CONFIRMED':
@@ -75,7 +77,29 @@ const BookingCard = ({ booking, onCancel, onJoinSession }) => {
         </div>
       )}
 
+      {booking.status === 'PENDING' && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+          <div className="flex items-start">
+            <AlertCircle size={20} className="text-yellow-600 mr-2 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="text-sm font-medium text-yellow-800">Payment Required</p>
+              <p className="text-xs text-yellow-700">Complete payment to confirm your booking</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex gap-2">
+        {booking.status === 'PENDING' && (
+          <button
+            onClick={() => setShowPaymentModal(true)}
+            className="btn-primary flex-1 flex items-center justify-center"
+          >
+            <CreditCard size={18} className="mr-2" />
+            Complete Payment
+          </button>
+        )}
+        
         {canJoinNow() && booking.status === 'CONFIRMED' && (
           <button
             onClick={() => onJoinSession(booking)}
@@ -93,6 +117,19 @@ const BookingCard = ({ booking, onCancel, onJoinSession }) => {
           </button>
         )}
       </div>
+
+      {showPaymentModal && (
+        <PaymentMethodModal
+          booking={booking}
+          onClose={() => setShowPaymentModal(false)}
+          onSuccess={() => {
+            setShowPaymentModal(false)
+            if (onPaymentComplete) {
+              onPaymentComplete()
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
